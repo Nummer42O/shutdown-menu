@@ -37,7 +37,7 @@ string(REPLACE "." "/" _shutdown_menu_application_id_path "${SHUTDOWN_MENU_APPLI
 set(_shutdown_menu_application_id_path "/${_shutdown_menu_application_id_path}/")
 set(_shutdown_menu_application_id "${SHUTDOWN_MENU_APPLICATION_ID}")
 
-set(_shutdown_menu_command_location "${CMAKE_INSTALL_FULL_BINDIR}/shutdown-menu")
+set(_shutdown_menu_command_location "$ENV{DESTDIR}${CMAKE_INSTALL_FULL_BINDIR}/shutdown-menu")
 set(_shutdown_menu_keybind_helper "${CMAKE_BINARY_DIR}/shutdown-menu-keybind")
 
 # Keep the schema paths defined even when glib-compile-schemas is unavailable;
@@ -70,6 +70,27 @@ find_program(_glib_compile_schemas
 # generated files
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
+
+configure_file(
+  "${CMAKE_SOURCE_DIR}/cmake/compile-installed-schema.cmake.in"
+  "${CMAKE_BINARY_DIR}/compile-installed-schema.cmake"
+  @ONLY
+)
+configure_file(
+  "${CMAKE_SOURCE_DIR}/cmake/shutdown-menu-keybind.py.in"
+  "${_shutdown_menu_keybind_helper}"
+  @ONLY
+)
+configure_file(
+  "${CMAKE_SOURCE_DIR}/cmake/cmake-uninstall.cmake.in"
+  "${CMAKE_BINARY_DIR}/cmake-uninstall.cmake"
+  @ONLY
+)
+configure_file(
+  "${CMAKE_SOURCE_DIR}/cmake/shutdown-menu.desktop.in"
+  "${CMAKE_BINARY_DIR}/shutdown-menu.desktop"
+  @ONLY
+)
 
 ## GResource
 
@@ -111,15 +132,6 @@ add_custom_command(
 )
 add_custom_target(shutdown-menu-gresource
   DEPENDS "${_shutdown_menu_gresource_c_file}"
-)
-
-## keybind helper
-
-# This script is intentionally not installed; run it from the build tree.
-configure_file(
-  "${CMAKE_SOURCE_DIR}/cmake/shutdown-menu-keybind.py.in"
-  "${_shutdown_menu_keybind_helper}"
-  @ONLY
 )
 
 ## GSettings schema
@@ -227,17 +239,17 @@ install(
 install(
   FILES "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.png"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/48x48/apps/"
-  RENAME shutdown-menu.png
+  RENAME "${_shutdown_menu_application_id}.png"
+)
+install(
+  FILES "${CMAKE_BINARY_DIR}/shutdown-menu.desktop"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/applications/"
+  RENAME "${_shutdown_menu_application_id}.desktop"
 )
 install(
   FILES "${_shutdown_menu_schema_file}"
   DESTINATION "${_install_schema_dir}"
   RENAME "${_shutdown_menu_application_id}.gschema.xml"
-)
-configure_file(
-  "${CMAKE_SOURCE_DIR}/cmake/compile-installed-schema.cmake.in"
-  "${CMAKE_BINARY_DIR}/compile-installed-schema.cmake"
-  IMMEDIATE @ONLY
 )
 install(SCRIPT "${CMAKE_BINARY_DIR}/compile-installed-schema.cmake")
 
@@ -245,12 +257,6 @@ install(SCRIPT "${CMAKE_BINARY_DIR}/compile-installed-schema.cmake")
 
 # from: https://gitlab.kitware.com/cmake/community/-/wikis/FAQ#can-i-do-make-uninstall-with-cmake
 if(NOT TARGET uninstall)
-  configure_file(
-    "${CMAKE_SOURCE_DIR}/cmake/cmake-uninstall.cmake.in"
-    "${CMAKE_BINARY_DIR}/cmake-uninstall.cmake"
-    IMMEDIATE @ONLY
-  )
-
   add_custom_target(uninstall
     COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_BINARY_DIR}/cmake-uninstall.cmake"
   )

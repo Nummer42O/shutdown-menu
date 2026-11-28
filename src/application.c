@@ -197,7 +197,7 @@ static void shutdown_menu_application_activate(GApplication *app)
 
   if (!smApp->window)
     smApp->window = gtk_application_window_new(GTK_APPLICATION(smApp));
-  gtk_window_set_icon_name(GTK_WINDOW(smApp->window), "shutdown-menu");
+  gtk_window_set_icon_name(GTK_WINDOW(smApp->window), SHUTDOWN_MENU_APPLICATION_ID);
 
   GtkCssProvider *cssProvider = gtk_css_provider_new();
   gtk_css_provider_load_from_resource(

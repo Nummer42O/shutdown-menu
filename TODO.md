@@ -95,7 +95,7 @@ passes. Integration tests either pass or skip with status 77.
 - [x] Document `GSETTINGS_SCHEMA_DIR` for development and install.
 - [x] Install the schema to `${DATADIR}/glib-2.0/schemas`; run
   `glib-compile-schemas --strict` at install time (respect `DESTDIR`).
-- [ ] Add a matching `.desktop` file and application name:
+- [x] Add a matching `.desktop` file and application name:
   `io.github.Nummer42O.ShutdownMenu.desktop`, `Icon=shutdown-menu`.
 
 Acceptance: installable Debug/Release builds; no build-tree paths in the
@@ -266,6 +266,7 @@ idempotent and does not leave duplicates.
 - [ ] Bump the version and document migration (app ID, dconf path, executable
   name, keybind command).
 - [ ] Verify `uninstall` removes the schema/keybind/desktop/icon additions.
+- [ ] Localisation
 
 Acceptance: fresh clone -> configure -> build -> `ctest` works; README matches
 the installed behavior and the new identity.
