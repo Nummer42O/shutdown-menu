@@ -1,9 +1,9 @@
-#ifndef APPLICATION_H
-#define APPLICATION_H
+#ifndef SHUTDOWN_MENU_APPLICATION_H
+#define SHUTDOWN_MENU_APPLICATION_H
 
 #include <gtk/gtk.h>
 
-#ifndef APPLICATION_ID
+#ifndef SHUTDOWN_MENU_APPLICATION_ID
 #error "Missing application id (APPLICATION_ID)."
 #endif
 
@@ -43,34 +43,10 @@ static void shutdown_menu_application_activate(
   GApplication *app
 );
 
+gboolean shutdown_menu_get_dryrun(
+  ShutdownMenuApplication *app
+);
+
 G_END_DECLS
 
-static void dialog_response(
-  GtkDialog *self,
-  gint responseId,
-  gpointer userData
-);
-
-
-static void accelerator_escape_action(
-  GSimpleAction *,
-  GVariant *,
-  gpointer userData
-);
-
-static void state_flags_changed(
-  GtkWidget *window,
-  GtkStateFlags,
-  gpointer userData
-);
-
-
-static gboolean dialog_countdown(
-  gpointer data
-);
-
-static gboolean dialog_timeout(
-  gpointer data
-);
-
-#endif //!defined(APPLICATION_H)
+#endif //!defined(SHUTDOWN_MENU_APPLICATION_H)

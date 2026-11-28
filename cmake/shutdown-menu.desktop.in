@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name="Shutdown Menu"
+GenericName="GNOME Session Quit Dialog"
+Comment="Displays a combined poweroff or reboot dialog similar to gnome-session-quit version 3.36.0."
+Icon=@_shutdown_menu_application_id@
+TryExec=@_shutdown_menu_command_location@
+Exec=@_shutdown_menu_command_location@
+Terminal=false
+Categories=GNOME;System;Utility
+Keywords=shutdown-menu;session-quit
+StartupWMClass=shutdown-menu
+
+# CONTINUE:
+# - add configure rule to CMakeLists.txt
+# - add install rule to CMakeLists.txt
+# - fix icon name in application.c
+# - test build, install, run, uninstall
