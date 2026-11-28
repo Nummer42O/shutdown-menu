@@ -101,6 +101,30 @@ passes. Integration tests either pass or skip with status 77.
 Acceptance: installable Debug/Release builds; no build-tree paths in the
 installed binary; schema validates and installs; the app starts with or without
 
+Summary:
+
+- The CMake target and executable are now `shutdown-menu`, and the keybind
+  helper's default command and install path point to the new executable.
+- The application ID is now `io.github.Nummer42O.ShutdownMenu`;
+  `SHUTDOWN_MENU_APPLICATION_ID` is a validated cache option. Existing build
+  trees must be reconfigured, and old dconf/keybind entries require manual
+  migration.
+- Compile definitions and macros are now prefixed with `SHUTDOWN_MENU_*`;
+  response constants and static declarations have moved out of the application
+  headers, and the dead `dialog.c`/`dialog.h` implementation has been removed.
+- The installed stylesheet is now provided through a GResource, so installed
+  binaries no longer depend on build-tree paths. The keybind helper is now
+  available as a CMake target.
+- GSettings now provides countdown, update-interval, theme, monitor and dimming
+  keys. Settings load with defaults when the schema is unavailable, while
+  `--restart` and `--grace-period` remain authoritative.
+- `GSETTINGS_SCHEMA_DIR` is documented for development and installation. The
+  schema is installed under `${DATADIR}/glib-2.0/schemas` and compiled with
+  `glib-compile-schemas --strict`, respecting `DESTDIR`.
+- A desktop entry named `io.github.Nummer42O.ShutdownMenu.desktop` is installed
+  with `Icon=shutdown-menu`. Debug and Release builds are installable without
+  build-tree paths in the installed binary.
+
 ## Phase 2 - window architecture (Wayland + multi-monitor)
 
 - [ ] Replace the single maximized background window + `GtkMessageDialog` with
@@ -135,6 +159,30 @@ Acceptance: under X11 and Wayland, all monitors are dimmed, the card is
 centered on the selected monitor, Escape/click cancel, no Gtk criticals with
 `G_DEBUG=fatal-criticals,fatal-warnings`, and monitor hotplug does not crash.
 
+Summary:
+
+- The single maximized background window and `GtkMessageDialog` are replaced by
+  one fullscreen overlay window per `GdkMonitor`.
+- Overlays are now undecorated, opaque black windows at 50% opacity. They cover
+  the dock and top bar on their respective monitors, and clicking any overlay
+  cancels the dialog.
+- The custom dialog card now contains the title, message, countdown and
+  Cancel/Restart/Power Off buttons, centered on the preferred monitor with
+  `GtkCenterBox`/`GtkOverlay`.
+- Preferred-monitor detection now uses the RandR primary output on X11 and
+  Mutter `DisplayConfig.GetCurrentState` on Wayland/GNOME. A `dialog-monitor`
+  connector override is persisted, with the previous behavior retained when
+  detection is unavailable.
+- Monitor changes and hotplug now rebuild the overlays, and removal of the
+  preferred monitor no longer crashes. Overlays are presented on secondary
+  monitors first, followed by the preferred monitor and card, with the default
+  button focused after mapping.
+- Cancellation now works through Escape, overlay clicks and close requests, with
+  teardown deferred to an idle callback. The X11 skip-taskbar hint remains
+  guarded; Wayland's lack of an equivalent is documented.
+- `GApplication` re-activation is handled without creating duplicate timers or
+  dialogs.
+
 ## Phase 3 - countdown, grace period, settings, focus
 
 - [ ] Implement `--grace-period` as the dialog countdown duration; the
@@ -160,6 +208,25 @@ Acceptance: countdown and timer display match; timeout performs the default
 action; explicit buttons perform the selected action; Cancel always yields no
 action; a second launch cannot create duplicate timers.
 
+Summary:
+
+- `--grace-period` now controls the dialog countdown duration, and the
+  preselected action is applied when the countdown reaches zero.
+- Countdown timing now uses a monotonic deadline and computes the remaining
+  seconds on each tick, with clamped interval and remaining values instead of
+  unsigned subtraction.
+- Timeout source IDs are now removed on response and dispose, so timers no
+  longer reference freed state.
+- Settings changes now update the displayed countdown immediately and restart
+  the timer from the new duration.
+- GSettings countdown, update-interval, theme and monitor settings are
+  integrated, while `--restart` and `--grace-period` override settings for the
+  current invocation.
+- `GApplication` activation is now idempotent: a second launch presents or
+  resets the existing menu instead of creating another dialog or timer set.
+- Close and quit are now deferred until the response is recorded, and
+  `finalAction` is set exactly once.
+
 ## Phase 4 - light mode / theme
 
 - [ ] Replace the hardcoded `#shutdown-dialog` dark background with
@@ -173,6 +240,17 @@ action; a second launch cannot create duplicate timers.
 
 Acceptance: light and dark modes are usable and follow the system in `auto`;
 the overlay still dims correctly on Wayland and X11.
+
+Summary:
+
+- The hardcoded `#shutdown-dialog` dark background is replaced with theme-aware
+  styling.
+- GSettings now supports `theme=auto|light|dark`; `auto` follows
+  `GtkSettings:gtk-application-prefer-dark-theme` and the system color scheme.
+- The selected theme now applies to the custom card and buttons, while the dim
+  overlay remains an opacity-based black overlay in both modes.
+- Theme changes now update the live dialog.
+- Screenshot tests now cover `GTK_THEME=Adwaita:light` and `Adwaita:dark`.
 
 ## Phase 5 - action execution, keybind, Wayland session integration
 
@@ -232,6 +310,41 @@ off/reboots through logind without a polkit prompt when the rule is installed;
 a missing rule or denied request reports `AccessDenied` without prompting; no
 `systemctl`, `execve`, or setuid path remains; keybind enable/disable is
 idempotent and does not leave duplicates.
+
+Summary:
+
+- The `systemctl` subprocess is replaced by GDBus calls to logind's
+  `PowerOff(false)` and `Reboot(false)` methods with `G_DBUS_CALL_FLAGS_NONE`,
+  so no interactive authorization is requested.
+- The `SHUTDOWN_MENU_SYSTEMCTL` macro, `execve`, `setuid`/`setgid` and the
+  systemctl environment sanitization are removed; the UI and D-Bus caller remain
+  unprivileged.
+- `--dry-run` now prints the selected logind method and exits without contacting
+  D-Bus. Final-action selection is separate from execution: cancel makes no
+  call, timeout uses the default, and buttons use the selected option.
+- A polkit rule is installed at
+  `${CMAKE_INSTALL_DATADIR}/polkit-1/rules.d/50-shutdown-menu.rules` with mode
+  0644, controlled by `SHUTDOWN_MENU_INSTALL_POLKIT_RULE`. Installation respects
+  `DESTDIR`, keeps `/etc/polkit-1/rules.d` as the administrator override, and
+  warns when the enabled rule is installed under a prefix polkit does not
+  search.
+- The polkit rule is restricted to local, active sessions and the power-off,
+  reboot, power-off-multiple-sessions and reboot-multiple-sessions actions;
+  ignore-inhibit actions are not granted.
+- Logind capability and error responses are handled explicitly: `no`/`na` are
+  reported as unsupported, `challenge` still attempts the call, and
+  `AccessDenied`, `ServiceUnknown`, `OperationInProgress`, and timeouts produce
+  reported failures instead of silent retries or false success.
+- The overlay is destroyed before the logind call. Failures are reported through
+  stderr/journal and a desktop notification or small error dialog so keybind
+  launches remain visible.
+- Mock-logind tests now verify that cancel makes no call and that
+  timeout/buttons send the correct method with `interactive=false`.
+- Keybind enable/disable remains idempotent, custom keybindings are verified
+  per-user under Wayland session services, and the helper now respects the
+  default `--problem-handler` when the option is omitted.
+- The desktop entry and icon provide a stable application identity; Wayland's
+  lack of a skip-taskbar equivalent remains documented.
 
 ## Phase 6 - postponed tasks
 - [ ] Remove build_install, instead create a "prod" repo in /usr/local/src/.
